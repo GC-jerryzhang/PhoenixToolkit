@@ -20,6 +20,10 @@ internal static partial class Program
         var tests = new Action[]
         {
             PortableSettingsRoundTrip,
+            PortableIdentityAndProtocol,
+            PortableActivationAndRecovery,
+            PortableInvalidArchives,
+            PortableOwnershipAndConcurrency,
             FetchServiceUsesWindowsPlatformSubdirectoriesWhenAvailable,
             FetchServiceFallsBackToFlatSourceDirectoryWhenWindowsSubdirectoriesAreMissing,
             FetchServiceDoesNotFallBackWhenWindowsPlatformSubdirectoryIsEmpty,

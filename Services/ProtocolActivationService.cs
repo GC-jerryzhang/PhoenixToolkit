@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Win32;
+using PhoenixToolkit.Models;
 
 namespace PhoenixToolkit.Services;
 
@@ -57,6 +58,24 @@ public static class ProtocolActivationService
 
         InstallActivationService.ExecuteInstallPlan(planId);
         return true;
+    }
+
+    internal static Uri BuildPortableUri(PortablePackage package) =>
+        new($"{Scheme}://portable?channel={package.Channel}&archive={Uri.EscapeDataString(package.Archive)}");
+
+    internal static PortablePackage? ParsePortableUri(Uri uri)
+    {
+        if (!uri.IsAbsoluteUri || uri.Scheme != Scheme || uri.Host != "portable" ||
+            !uri.OriginalString.StartsWith($"{Scheme}://portable?", StringComparison.OrdinalIgnoreCase) ||
+            uri.Fragment.Length != 0) return null;
+        var parameters = new Dictionary<string, string>();
+        foreach (var pair in uri.Query.TrimStart('?').Split('&'))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length != 2 || !parameters.TryAdd(parts[0], Uri.UnescapeDataString(parts[1]))) return null;
+        }
+        return parameters.Count == 2 && parameters.TryGetValue("channel", out var channel) &&
+            parameters.TryGetValue("archive", out var archive) ? PortablePackage.Parse(channel, archive) : null;
     }
 
     public static Uri BuildInstallUri(string planId)

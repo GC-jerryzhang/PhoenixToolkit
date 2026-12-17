@@ -13,9 +13,6 @@ public static class FetchService
     private static readonly Regex DesignerSourceNamePattern = new(
         @"^(?:Phoenix-Windows-|织启(?:-Windows)?-).+\.exe$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex DesignerPortableSourceNamePattern = new(
-        @"^(?:Phoenix-Windows-|织启(?:-Windows)?-)[0-9]{12}-(?<version>[0-9]+(?:\.[0-9]+){2,3})-x64-Portable\.zip\z",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex ServerSourceNamePattern = new(
         @"^(?:Phoenix-Server-Windows-|织启(?:服务管理器|(?:-Server)?(?:-Windows)?)-).+\.exe$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -320,7 +317,7 @@ public static class FetchService
     }
 
     internal static string? GetDesignerPortableArchiveVersion(string fileName) =>
-        PackageVersionService.NormalizeArchiveVersion(DesignerPortableSourceNamePattern.Match(fileName).Groups["version"].Value);
+        PortablePackage.ArchiveVersion(fileName);
 
     private static void CopyPackageFile(string sourcePath, string destinationPath)
     {
