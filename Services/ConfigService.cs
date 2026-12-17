@@ -62,6 +62,15 @@ public static class ConfigService
         File.WriteAllText(ConfigPath, json);
     }
 
+    internal static void CheckPortableSettings(AppConfig snapshot)
+    {
+        var saved = Load();
+        if (!string.Equals(PortablePaths.Root(saved), PortablePaths.Root(snapshot), StringComparison.OrdinalIgnoreCase) ||
+            saved.PortableMaxSizeGb != snapshot.PortableMaxSizeGb || saved.CleanupWeeks != snapshot.CleanupWeeks ||
+            saved.LocalBaseDir != snapshot.LocalBaseDir)
+            throw new InvalidOperationException("绿色版设置已更改，请重新操作。");
+    }
+
     internal static AppConfig NormalizeSourceDirectory(AppConfig config)
     {
         var source = Path.TrimEndingDirectorySeparator(config.SourceDir.Trim());

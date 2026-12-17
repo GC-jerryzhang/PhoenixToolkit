@@ -28,7 +28,7 @@ internal static class Program
                     return;
 
                 case "--cleanup":
-                    CleanupService.Execute(config);
+                    CleanupService.RunConfigured(config, "计划任务 / --cleanup");
                     return;
             }
         }

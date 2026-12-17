@@ -318,7 +318,7 @@ public partial class MainForm : Form
 
         try
         {
-            var result = await Task.Run(() => CleanupService.Execute(config));
+            var result = await Task.Run(() => CleanupService.RunConfigured(config, "立即清理"));
             using var dialog = new CleanupResultDialog(result);
             dialog.ShowDialog(this);
         }

@@ -5,7 +5,12 @@ namespace PhoenixToolkit.Services;
 
 public static class CleanupService
 {
-    public static string Execute(AppConfig config)
+    public static string Execute(AppConfig config) => Run(config, "统一清理", null, () => { });
+
+    internal static string RunConfigured(AppConfig config, string source, PortablePackage? published = null) =>
+        Run(config, source, published, () => ConfigService.CheckPortableSettings(config));
+
+    private static string Run(AppConfig config, string source, PortablePackage? published, Action checkSettings)
     {
         var logFile = Path.Combine(config.LogDir, $"cleanup-phoenix_{DateTime.Now:yyyyMMdd}.log");
         var log = new List<string>();
@@ -16,10 +21,15 @@ public static class CleanupService
             log.Add(entry);
         }
 
-        try
+        void Stage(string name, Action action)
         {
-            Directory.CreateDirectory(config.LogDir);
-            Log("=== Cleanup started ===");
+            try { action(); }
+            catch (Exception ex) { Log($"{name}: {ex.Message}", "ERROR"); }
+        }
+
+        Log($"=== Cleanup started: {source} ===");
+        if (published == null) Stage("安装包清理", () =>
+        {
 
             TieredCleanup(config.DesignerDir, "Designer", config.CleanupWeeks, Log);
             TieredCleanup(config.ServerDir, "Server", config.CleanupWeeks, Log);
@@ -41,18 +51,17 @@ public static class CleanupService
                     CleanupDesignerPortablePackages(versionDir, label, config.CleanupWeeks, Log, keepLatest: true);
                 }
             }
-            InstallPlanService.CleanupExpiredPlans(config, Log);
-            CleanupLogs(config.LogDir, 30, Log);
-
-            Log("=== Cleanup completed ===");
-        }
-        catch (Exception ex)
+        });
+        Stage("绿色版清理", () => PortableCleanupService.Execute(config, Log, checkSettings, published, source));
+        if (published == null)
         {
-            Log($"Unexpected error: {ex.Message}", "ERROR");
+            Stage("安装计划清理", () => InstallPlanService.CleanupExpiredPlans(config, Log));
+            Stage("日志清理", () => CleanupLogs(config.LogDir, 30, Log));
         }
+        Log("=== Cleanup completed ===");
 
         Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
-        File.AppendAllLines(logFile, log);
+        PortableLease.WithRoot(logFile, () => File.AppendAllLines(logFile, log));
         return string.Join(Environment.NewLine, log);
     }
 
@@ -118,14 +127,27 @@ public static class CleanupService
             .ThenByDescending(GetSortKey)
             .FirstOrDefault() : null;
 
+        void Delete(FileInfo file, string reason)
+        {
+            try
+            {
+                file.Delete();
+                log($"{reason}: {file.Name}", "WARNING");
+                deleted++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                kept++;
+                log($"Skip {file.Name}: {ex.Message}", "WARNING");
+            }
+        }
+
         foreach (var file in allFiles)
         {
             // Bad filename check
             if (Regex.IsMatch(file.Name, @"Setu\.exe$|Setup \.exe$"))
             {
-                log($"Delete (bad name): {file.Name}", "WARNING");
-                file.Delete();
-                deleted++;
+                Delete(file, "Delete (bad name)");
                 continue;
             }
 
@@ -154,9 +176,7 @@ public static class CleanupService
             }
             else
             {
-                log($"Delete: {file.Name}", "WARNING");
-                file.Delete();
-                deleted++;
+                Delete(file, "Delete");
             }
         }
 

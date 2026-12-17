@@ -6,7 +6,7 @@ internal static class PortableActivationService
 {
     internal static void Execute(AppConfig config, PortablePackage package, Action<string> open,
         Action<PortableProgress> progress, Action activate, Action checkSettings, Action<string> warn,
-        Action afterPublish)
+        Action? afterPublish = null)
     {
         var root = PortablePaths.Root(config);
         var target = package.Target(root);
@@ -45,7 +45,11 @@ internal static class PortableActivationService
         {
             if (published)
             {
-                try { afterPublish(); }
+                try
+                {
+                    if (afterPublish != null) afterPublish();
+                    else CleanupService.RunConfigured(config, "解压后容量检查", package);
+                }
                 catch (Exception ex) { warn($"容量检查失败：{ex.Message}"); }
             }
         }
