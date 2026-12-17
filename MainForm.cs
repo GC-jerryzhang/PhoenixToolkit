@@ -27,6 +27,9 @@ public partial class MainForm : Form
         closeBehaviorPreference = config.CloseBehaviorPreference;
         txtSourceDir.Text = config.SourceDir;
         txtLocalBaseDir.Text = config.LocalBaseDir;
+        txtPortableRoot.Text = config.PortableExtractRoot;
+        txtPortableLimit.Text = config.PortableMaxSizeGb.ToString();
+        ResetPathTextScroll(txtPortableRoot);
         numFetchInterval.Value = config.FetchIntervalMinutes;
         chkFetchDevelop.Checked = config.FetchDevelop;
         chkFetchRelease.Checked = config.FetchRelease;
@@ -52,14 +55,33 @@ public partial class MainForm : Form
             ),
             CloseBehaviorPreference: closeBehaviorPreference,
             FetchDevelop: chkFetchDevelop.Checked,
-            FetchRelease: chkFetchRelease.Checked
+            FetchRelease: chkFetchRelease.Checked,
+            PortableExtractRoot: txtPortableRoot.Text.Trim(),
+            PortableMaxSizeGb: int.TryParse(txtPortableLimit.Text, out var gb) ? gb : 0
         ));
     }
 
-    private void SaveConfig()
+    private bool TrySaveConfig(out AppConfig config)
     {
-        var config = BuildConfigFromUI();
-        ConfigService.Save(config);
+        config = BuildConfigFromUI();
+        try
+        {
+            config = config with { PortableExtractRoot = PortablePaths.Root(config) };
+            ConfigService.Save(config);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "无法保存设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+    }
+
+    private void BrowsePortableRoot(object? sender, EventArgs e)
+    {
+        using var dialog = new FolderBrowserDialog { Description = "选择绿色版解压目录", UseDescriptionForTitle = true };
+        if (Directory.Exists(txtPortableRoot.Text)) dialog.SelectedPath = txtPortableRoot.Text;
+        if (dialog.ShowDialog(this) == DialogResult.OK) txtPortableRoot.Text = dialog.SelectedPath;
     }
 
     private void InitializeTrayComponents()
@@ -253,8 +275,7 @@ public partial class MainForm : Form
 
     private void BtnInstall_Click(object? sender, EventArgs e)
     {
-        SaveConfig();
-        var config = BuildConfigFromUI();
+        if (!TrySaveConfig(out var config)) return;
         var result = SchedulerService.Install(config);
         MessageBox.Show(result, "安装服务", MessageBoxButtons.OK, MessageBoxIcon.Information);
         RefreshStatus();
@@ -269,8 +290,7 @@ public partial class MainForm : Form
 
     private async void BtnFetchNow_Click(object? sender, EventArgs e)
     {
-        SaveConfig();
-        var config = BuildConfigFromUI();
+        if (!TrySaveConfig(out var config)) return;
         btnFetchNow.Enabled = false;
         btnFetchNow.Text = "拉取中...";
 
@@ -292,8 +312,7 @@ public partial class MainForm : Form
 
     private async void BtnCleanupNow_Click(object? sender, EventArgs e)
     {
-        SaveConfig();
-        var config = BuildConfigFromUI();
+        if (!TrySaveConfig(out var config)) return;
         btnCleanupNow.Enabled = false;
         btnCleanupNow.Text = "清理中...";
 

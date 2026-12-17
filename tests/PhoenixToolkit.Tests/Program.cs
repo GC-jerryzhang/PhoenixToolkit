@@ -19,6 +19,7 @@ internal static partial class Program
     {
         var tests = new Action[]
         {
+            PortableSettingsRoundTrip,
             FetchServiceUsesWindowsPlatformSubdirectoriesWhenAvailable,
             FetchServiceFallsBackToFlatSourceDirectoryWhenWindowsSubdirectoriesAreMissing,
             FetchServiceDoesNotFallBackWhenWindowsPlatformSubdirectoryIsEmpty,
@@ -1178,7 +1179,10 @@ internal static partial class Program
 
         try
         {
-            test(new AppConfig(LocalBaseDir: root));
+            var cache = Directory.CreateDirectory(Path.Combine(root, "cache")).FullName;
+            var config = new AppConfig(LocalBaseDir: cache, PortableExtractRoot: Path.Combine(root, "extracted"));
+            Assert.True(config.PortableExtractRoot.StartsWith(root + Path.DirectorySeparatorChar), "Isolate portable cleanup.");
+            test(config);
         }
         finally
         {

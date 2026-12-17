@@ -21,7 +21,7 @@ partial class MainForm
         this.pathsCard = CreateCardPanel();
         this.pathsCardLayout = CreateCardLayout();
         this.lblPathsTitle = CreateSectionTitle("基础配置");
-        this.lblPathsDesc = CreateSectionDescription("选择 Installers 根目录（包含 develop 和 release），安装包按渠道保存");
+        this.lblPathsDesc = CreateSectionDescription("选择 Installers 根目录（包含 develop 和 release）。绿色版两渠道共享上限，版本目录内文件随清理删除，请另存个人数据。");
         this.pathsFieldsLayout = new TableLayoutPanel();
         this.lblSourceDir = CreateFieldLabel("共享源目录");
         this.txtSourceDir = new TextBox();
@@ -161,7 +161,7 @@ partial class MainForm
         this.pathsCard.Controls.Add(this.pathsCardLayout);
         this.pathsCard.Dock = DockStyle.Top;
         this.pathsCard.Margin = new Padding(0, 0, 0, 8);
-        this.pathsCard.Size = new Size(1236, 136);
+        this.pathsCard.Size = new Size(1236, 174);
         //
         // pathsCardLayout
         //
@@ -185,7 +185,8 @@ partial class MainForm
         this.pathsFieldsLayout.Dock = DockStyle.Fill;
         this.pathsFieldsLayout.Location = new Point(0, 44);
         this.pathsFieldsLayout.Margin = new Padding(0, 8, 0, 0);
-        this.pathsFieldsLayout.RowCount = 2;
+        this.pathsFieldsLayout.RowCount = 3;
+        this.pathsFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
         this.pathsFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
         this.pathsFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
         this.pathsFieldsLayout.Size = new Size(1212, 68);
@@ -213,6 +214,29 @@ partial class MainForm
         this.btnBrowseLocal.Dock = DockStyle.Fill;
         this.btnBrowseLocal.Margin = new Padding(0);
         this.btnBrowseLocal.Click += BtnBrowseLocal_Click;
+
+        var portable = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, ColumnCount = 6, RowCount = 1 };
+        portable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        foreach (var width in new[] { 80, 94, 80, 44, 96 })
+            portable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, width));
+        var browse = new Button { Dock = DockStyle.Fill };
+        ConfigureSecondaryButton(browse, "浏览");
+        browse.Click += BrowsePortableRoot;
+        var save = new Button { Dock = DockStyle.Fill };
+        ConfigureSecondaryButton(save, "保存设置");
+        save.Click += (_, _) =>
+        {
+            if (TrySaveConfig(out _)) lblStatus.Text = "设置已保存。计划任务时间变更需重新安装服务。";
+        };
+        portable.Controls.Add(txtPortableRoot, 0, 0);
+        portable.Controls.Add(browse, 1, 0);
+        portable.Controls.Add(CreateInlineLabel("共享占用上限"), 2, 0);
+        portable.Controls.Add(txtPortableLimit, 3, 0);
+        portable.Controls.Add(CreateInlineLabel("GB"), 4, 0);
+        portable.Controls.Add(save, 5, 0);
+        pathsFieldsLayout.Controls.Add(CreateFieldLabel("绿色版解压目录"), 0, 2);
+        pathsFieldsLayout.Controls.Add(portable, 1, 2);
+        pathsFieldsLayout.SetColumnSpan(portable, 2);
         //
         // strategyLayout
         //
@@ -683,6 +707,8 @@ partial class MainForm
     private Label lblLocalDir;
     private TextBox txtLocalBaseDir;
     private Button btnBrowseLocal;
+    private readonly TextBox txtPortableRoot = new() { Dock = DockStyle.Fill, Name = "portableRoot" };
+    private readonly TextBox txtPortableLimit = new() { Dock = DockStyle.Fill, Name = "portableLimit" };
     private TableLayoutPanel strategyLayout;
     private Panel fetchCard;
     private TableLayoutPanel fetchCardLayout;

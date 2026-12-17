@@ -39,6 +39,12 @@ public static class ConfigService
         var json = File.ReadAllText(path);
         var config = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig) ?? CreateDefaultConfig();
         var migrated = NormalizeSourceDirectory(config);
+        if (RuntimeModeService.IsDevelopment)
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("portableExtractRoot", out _))
+                migrated = migrated with { PortableExtractRoot = CreateDefaultConfig().PortableExtractRoot };
+        }
         if (migrated != config)
             Save(migrated);
         return migrated;
@@ -77,6 +83,7 @@ public static class ConfigService
             return new AppConfig();
 
         return new AppConfig(
-            LocalBaseDir: Path.Combine(RuntimeModeService.StorageRoot, "historyPackage"));
+            LocalBaseDir: Path.Combine(RuntimeModeService.StorageRoot, "historyPackage"),
+            PortableExtractRoot: Path.Combine(RuntimeModeService.StorageRoot, "PhoenixPortable"));
     }
 }

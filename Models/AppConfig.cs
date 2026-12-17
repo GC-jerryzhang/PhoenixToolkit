@@ -14,7 +14,9 @@ public sealed record AppConfig(
     CleanupWeeks? CleanupWeeks = null,
     CloseBehaviorPreference CloseBehaviorPreference = CloseBehaviorPreference.AskEveryTime,
     bool FetchDevelop = true,
-    bool FetchRelease = true
+    bool FetchRelease = true,
+    string PortableExtractRoot = @"D:\Program Files\PhoenixPortable",
+    int PortableMaxSizeGb = 30
 )
 {
     public CleanupWeeks CleanupWeeks { get; init; } = CleanupWeeks ?? new CleanupWeeks();
