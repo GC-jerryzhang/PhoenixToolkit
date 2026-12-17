@@ -35,6 +35,14 @@ public static class NotificationService
             .AddText(Path.GetDirectoryName(package.FullPath)!, hintMaxLines: 2);
 
         AddChannelIcon(builder, package.Channel, resolveIcon);
+        var channel = package.Channel == PackageChannel.Release ? "release" : "develop";
+        if (!RuntimeModeService.IsDevelopment &&
+            PortablePackage.Parse(channel, Path.GetFileName(package.FullPath)) is { } portable)
+        {
+            var uri = ProtocolActivationService.BuildPortableUri(portable);
+            builder.SetProtocolActivation(uri)
+                .AddButton(new ToastButton().SetContent("解压并打开").SetProtocolActivation(uri));
+        }
         return builder;
     }
 

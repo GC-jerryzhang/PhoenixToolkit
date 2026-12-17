@@ -71,8 +71,23 @@ internal static partial class Program
                 "The portable toast should reuse the channel icon.");
             Assert.Equal(iconName, xml.Descendants("image").Single().Attribute("alt")!.Value,
                 "The icon should keep its channel label.");
-            Assert.False(xml.Root!.Attribute("activationType")?.Value == "protocol", "Clicking the toast must not start an installer.");
-            Assert.False(xml.Descendants("action").Any(), "A portable download must not expose an install button.");
+            var button = xml.Descendants("action").Single();
+            Assert.Equal("解压并打开", button.Attribute("content")!.Value, "Never offer installation");
+            Assert.Equal("protocol", xml.Root!.Attribute("activationType")!.Value, "Portable body");
+            Assert.Equal("protocol", button.Attribute("activationType")!.Value, "Portable action");
+            var launch = xml.Root.Attribute("launch")!.Value;
+            Assert.Equal(launch, button.Attribute("arguments")!.Value, "Same activation");
+            var parsed = ProtocolActivationService.ParsePortableUri(new Uri(launch))!;
+            Assert.Equal(channel.ToString().ToLowerInvariant(), parsed.Channel, "Correct channel");
+            Assert.Equal(Path.GetFileName(package.FullPath), parsed.Archive, "Correct ZIP");
+            RunInDevelopmentMode(_ =>
+            {
+                RuntimeModeService.Initialize(["--dev"]);
+                var info = NotificationService.BuildDesignerPortableFetchNotification(package, _ => icon);
+                var dev = XDocument.Parse(info.GetToastContent().GetContent());
+                Assert.False(dev.Root!.Attribute("activationType")?.Value == "protocol" || dev.Descendants("action").Any(),
+                    "Dev must not activate installed EXE");
+            });
         }
     }
 

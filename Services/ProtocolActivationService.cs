@@ -43,6 +43,17 @@ public static class ProtocolActivationService
             return false;
         }
 
+        if (activationUri.Host == "portable")
+        {
+            if (ParsePortableUri(activationUri) is { } package)
+            {
+                using var dialog = new PortableExtractionDialog(package);
+                Application.Run(dialog);
+            }
+            else MessageBox.Show("绿色版通知参数无效，无法解压。", "设计器绿色版", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return true;
+        }
+
         if (!string.Equals(activationUri.Host, InstallHost, StringComparison.OrdinalIgnoreCase))
         {
             NotificationService.ShowInstallFailure($"不支持的通知操作: {activationUri.Host}");
@@ -66,10 +77,11 @@ public static class ProtocolActivationService
     internal static PortablePackage? ParsePortableUri(Uri uri)
     {
         if (!uri.IsAbsoluteUri || uri.Scheme != Scheme || uri.Host != "portable" ||
-            !uri.OriginalString.StartsWith($"{Scheme}://portable?", StringComparison.OrdinalIgnoreCase) ||
+            !(uri.OriginalString.StartsWith($"{Scheme}://portable?", StringComparison.OrdinalIgnoreCase) ||
+              uri.OriginalString.StartsWith($"{Scheme}://portable/?", StringComparison.OrdinalIgnoreCase)) ||
             uri.Fragment.Length != 0) return null;
         var parameters = new Dictionary<string, string>();
-        foreach (var pair in uri.Query.TrimStart('?').Split('&'))
+        foreach (var pair in uri.Query[1..].Split('&'))
         {
             var parts = pair.Split('=', 2);
             if (parts.Length != 2 || !parameters.TryAdd(parts[0], Uri.UnescapeDataString(parts[1]))) return null;

@@ -9,6 +9,9 @@ internal static class Program
     static void Main(string[] args)
     {
         var launchArgs = RuntimeModeService.Initialize(args);
+        Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
 
         ProtocolActivationService.EnsureRegistered();
         InstallActivationService.Initialize();
@@ -37,9 +40,6 @@ internal static class Program
             return;
 
         // GUI mode
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
-        Application.SetHighDpiMode(HighDpiMode.SystemAware);
         Application.Run(new MainForm());
     }
 }
