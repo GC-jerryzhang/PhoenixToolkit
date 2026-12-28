@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="wing" x1="0" y1="0" x2=".42" y2="1">
+      <stop stop-color="#ffcb25"/><stop offset=".44" stop-color="#ff7312"/><stop offset="1" stop-color="#e61c13"/>
+    </linearGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2=".12" y2="1">
+      <stop stop-color="#ff970e"/><stop offset=".5" stop-color="#f4380b"/><stop offset="1" stop-color="#c0062c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffdd3e"/><stop offset=".52" stop-color="#ffc317"/><stop offset="1" stop-color="#ff6912"/>
+    </linearGradient>
+    <g id="plume">
+      <path fill="url(#wing)" d="M6 10C25 56 92 47 115 127C78 72 14 100 6 10Z"/>
+      <path fill="url(#fire)" d="M3 76C41 112 95 78 121 155C85 114 23 150 3 76Z"/>
+      <path fill="url(#fire)" d="M18 130C60 153 101 119 123 179C94 149 47 190 18 130Z"/>
+      <path fill="#d4082a" d="M42 175C79 187 83 149 123 187C86 182 85 218 42 175Z"/>
+      <path fill="url(#fire)" d="M105 190C118 213 88 232 65 234C90 216 78 209 105 190Z"/>
+      <path fill="url(#gold)" d="M6 10C25 56 92 47 115 127C82 60 30 78 6 10Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#plume"/>
+  <use xlink:href="#plume" transform="translate(256 0) scale(-1 1)"/>
+  <path fill="url(#fire)" d="M91 2C103 24 148 13 151 48L148 68C124 86 165 101 147 143C134 176 163 215 111 253C136 207 107 192 106 151C100 115 119 92 120 71L124 43Q93 36 91 2Z"/>
+  <path fill="url(#gold)" d="M120 71C109 57 86 57 75 29Q95 45 124 43C158 41 170 55 169 71Q158 62 148 68C119 88 161 113 126 173C139 134 98 136 120 71Z"/>
+  <path fill="#621227" d="M124 48L146 52Q138 64 124 48Z"/>
+</svg>
