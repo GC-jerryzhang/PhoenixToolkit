@@ -7,13 +7,17 @@ namespace PhoenixToolkit;
 internal sealed class PortableExtractionDialog : Form
 {
     private readonly PortablePackage package;
+    private readonly Action<string> open;
+    private readonly Action? afterPublish;
     private readonly ProgressBar bar = new() { Dock = DockStyle.Fill, Style = ProgressBarStyle.Marquee };
     private readonly Label status = new() { AutoSize = true, Text = "正在准备…" };
     private bool running;
 
-    internal PortableExtractionDialog(PortablePackage package)
+    internal PortableExtractionDialog(PortablePackage package, Action<string>? open = null, Action? afterPublish = null)
     {
         this.package = package;
+        this.open = open ?? OpenDirectory;
+        this.afterPublish = afterPublish;
         Text = "PhoenixToolkit · 设计器绿色版";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -39,7 +43,7 @@ internal sealed class PortableExtractionDialog : Form
         var progress = new Progress<PortableProgress>(ShowProgress);
         void BringForward() => context.Post(_ =>
         {
-            if (IsDisposed) return;
+            if (IsDisposed || !Visible) return;
             WindowState = FormWindowState.Normal;
             Activate();
         }, null);
@@ -51,11 +55,15 @@ internal sealed class PortableExtractionDialog : Form
                 await Task.Run(() =>
                 {
                     var config = ConfigService.Load();
-                    PortableActivationService.Execute(config, package, OpenDirectory,
-                        ((IProgress<PortableProgress>)progress).Report, BringForward,
-                        () => ConfigService.CheckPortableSettings(config), warnings.Add);
+                    PortableActivationService.Execute(config, package, path =>
+                    {
+                        open(path);
+                        // Keep Application.Run alive for the capacity check, not the progress window.
+                        context.Post(_ => Hide(), null);
+                    }, ((IProgress<PortableProgress>)progress).Report, BringForward,
+                        () => ConfigService.CheckPortableSettings(config), warnings.Add, afterPublish);
                 });
-                if (warnings.Count > 0) MessageBox.Show(this, string.Join("\n", warnings), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (warnings.Count > 0) MessageBox.Show(Visible ? this : null, string.Join("\n", warnings), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 break;
             }
             catch (Exception ex)

@@ -75,6 +75,27 @@ internal static partial class Program
         Assert.True(File.Exists(Path.Combine(target, "test/a")), "Never overwrite");
     });
 
+    private static void PortableProgressHidesBeforeCleanupFinishes() => RunInDevelopmentMode(_ =>
+    {
+        RuntimeModeService.Initialize(["--dev"]);
+        var config = ConfigService.Load();
+        var package = Package();
+        MakeZip(package.Zip(config), "app.exe");
+        using var hidden = new ManualResetEventSlim();
+        string? opened = null;
+        bool hiddenDuringCleanup = false;
+        using var dialog = new PortableExtractionDialog(package, path => opened = path,
+            () => hiddenDuringCleanup = hidden.Wait(TimeSpan.FromSeconds(5)));
+        dialog.VisibleChanged += (_, _) =>
+        {
+            if (!dialog.Visible && opened != null) hidden.Set();
+        };
+        Application.Run(dialog);
+        Assert.Equal(package.Target(config.PortableExtractRoot), opened!, "Open the published directory");
+        Assert.True(hiddenDuringCleanup, "Dismiss progress without waiting for the capacity check");
+        Assert.True(dialog.IsDisposed, "Close the activation window after cleanup");
+    });
+
     private static void PortableInvalidArchives() => RunIsolated(config =>
     {
         var p = Package();

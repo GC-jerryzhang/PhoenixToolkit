@@ -22,6 +22,7 @@ internal static partial class Program
             PortableSettingsRoundTrip,
             PortableIdentityAndProtocol,
             PortableActivationAndRecovery,
+            PortableProgressHidesBeforeCleanupFinishes,
             PortableInvalidArchives,
             PortableOwnershipAndConcurrency,
             PortableRetentionBoundaries,
