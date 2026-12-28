@@ -5,172 +5,86 @@ namespace PhoenixToolkit;
 
 public sealed class ApplicationSettingsDialog : Form
 {
-    private readonly ComboBox closeBehaviorPreferenceComboBox;
-    private readonly Button settingsSaveButton;
-    private readonly Button settingsCancelButton;
+    private readonly ComboBox closeBehaviorPreferenceComboBox = Choice("closeBehaviorPreferenceComboBox");
+    private readonly ComboBox themeComboBox = Choice("themeComboBox");
 
     public ApplicationSettingsDialog()
     {
-        closeBehaviorPreferenceComboBox = new ComboBox
-        {
-            Name = "closeBehaviorPreferenceComboBox",
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FormattingEnabled = true,
-            Dock = DockStyle.Fill
-        };
-        closeBehaviorPreferenceComboBox.Items.AddRange(new object[]
-        {
-            CloseBehaviorPreference.AskEveryTime,
-            CloseBehaviorPreference.ExitApplication,
-            CloseBehaviorPreference.MinimizeToTray
-        });
-        closeBehaviorPreferenceComboBox.Format += CloseBehaviorPreferenceComboBox_Format;
-
-        settingsSaveButton = new Button
-        {
-            Name = "settingsSaveButton",
-            Text = "保存",
-            DialogResult = DialogResult.None,
-            Width = 88
-        };
-        settingsSaveButton.Click += SettingsSaveButton_Click;
-
-        settingsCancelButton = new Button
-        {
-            Name = "settingsCancelButton",
-            Text = "取消",
-            DialogResult = DialogResult.Cancel,
-            Width = 88
-        };
-
-        InitializeComponent();
-        LoadCurrentConfig();
-    }
-
-    public CloseBehaviorPreference SelectedCloseBehaviorPreference =>
-        closeBehaviorPreferenceComboBox.SelectedItem is CloseBehaviorPreference preference
-            ? preference
-            : CloseBehaviorPreference.AskEveryTime;
-
-    public void SaveSelectedCloseBehaviorPreference()
-    {
         var config = ConfigService.Load();
-        ConfigService.Save(config with
-        {
-            CloseBehaviorPreference = SelectedCloseBehaviorPreference
-        });
-
-        DialogResult = DialogResult.OK;
-    }
-
-    private void InitializeComponent()
-    {
-        var rootLayout = new TableLayoutPanel
-        {
-            ColumnCount = 1,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(16),
-            RowCount = 4
-        };
-        rootLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootLayout.RowStyles.Add(new RowStyle());
-        rootLayout.RowStyles.Add(new RowStyle());
-        rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
-        rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-
-        var titleLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font("Microsoft YaHei", 11F, FontStyle.Bold, GraphicsUnit.Point),
-            Text = "软件设置"
-        };
-
-        var descriptionLabel = new Label
-        {
-            AutoSize = true,
-            ForeColor = Color.FromArgb(96, 96, 96),
-            Margin = new Padding(0, 4, 0, 12),
-            Text = "控制关闭窗口时的默认行为"
-        };
-
-        var fieldLayout = new TableLayoutPanel
-        {
-            ColumnCount = 2,
-            Dock = DockStyle.Fill,
-            Margin = new Padding(0, 4, 0, 0),
-            RowCount = 1
-        };
-        fieldLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112F));
-        fieldLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        fieldLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-        var fieldLabel = new Label
-        {
-            AutoSize = true,
-            Margin = new Padding(0, 4, 8, 0),
-            Text = "关闭行为"
-        };
-
-        var actionsPanel = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            Margin = new Padding(0, 8, 0, 0),
-            WrapContents = false
-        };
-        actionsPanel.Controls.Add(settingsSaveButton);
-        actionsPanel.Controls.Add(settingsCancelButton);
-
-        fieldLayout.Controls.Add(fieldLabel, 0, 0);
-        fieldLayout.Controls.Add(closeBehaviorPreferenceComboBox, 1, 0);
-
-        rootLayout.Controls.Add(titleLabel, 0, 0);
-        rootLayout.Controls.Add(descriptionLabel, 0, 1);
-        rootLayout.Controls.Add(fieldLayout, 0, 2);
-        rootLayout.Controls.Add(actionsPanel, 0, 3);
-
-        AcceptButton = settingsSaveButton;
-        AutoScaleDimensions = new SizeF(7F, 15F);
-        AutoScaleMode = AutoScaleMode.None;
-        CancelButton = settingsCancelButton;
-        ClientSize = new Size(420, 176);
-        Controls.Add(rootLayout);
-        Font = new Font("Microsoft YaHei", 9F, FontStyle.Regular, GraphicsUnit.Point);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        MinimumSize = new Size(420, 176);
-        MaximumSize = new Size(420, 176);
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.CenterParent;
-        Text = "软件设置";
-    }
-
-    private void LoadCurrentConfig()
-    {
-        var config = ConfigService.Load();
-        closeBehaviorPreferenceComboBox.SelectedItem = config.CloseBehaviorPreference;
-    }
-
-    private void SettingsSaveButton_Click(object? sender, EventArgs e)
-    {
-        SaveSelectedCloseBehaviorPreference();
-        Close();
-    }
-
-    private static void CloseBehaviorPreferenceComboBox_Format(object? sender, ListControlConvertEventArgs e)
-    {
-        if (e.ListItem is CloseBehaviorPreference preference)
-            e.Value = GetCloseBehaviorPreferenceText(preference);
-    }
-
-    private static string GetCloseBehaviorPreferenceText(CloseBehaviorPreference preference)
-    {
-        return preference switch
+        closeBehaviorPreferenceComboBox.Items.AddRange([CloseBehaviorPreference.AskEveryTime,
+            CloseBehaviorPreference.ExitApplication, CloseBehaviorPreference.MinimizeToTray]);
+        closeBehaviorPreferenceComboBox.Format += (_, e) => e.Value = e.ListItem switch
         {
             CloseBehaviorPreference.ExitApplication => "直接彻底退出",
             CloseBehaviorPreference.MinimizeToTray => "直接最小化到系统托盘",
             _ => "每次关闭时询问"
         };
+        closeBehaviorPreferenceComboBox.SelectedItem = config.CloseBehaviorPreference;
+        themeComboBox.Items.AddRange([ThemePreference.System, ThemePreference.Light, ThemePreference.Dark]);
+        themeComboBox.Format += (_, e) => e.Value = e.ListItem switch
+        {
+            ThemePreference.Light => "浅色", ThemePreference.Dark => "深色", _ => "跟随系统"
+        };
+        themeComboBox.SelectedItem = config.Theme;
+        themeComboBox.SelectedIndexChanged += (_, _) => Ui.Apply(this, SelectedTheme);
+
+        var layout = Ui.Grid(4, 0, 0);
+        var heading = Ui.HeadingRow("\uE713", "外观与行为");
+        layout.Controls.Add(heading, 0, 0);
+        layout.SetColumnSpan(heading, 2);
+        AddChoice(1, "界面主题", themeComboBox);
+        AddChoice(2, "关闭窗口时", closeBehaviorPreferenceComboBox);
+        var save = new ActionButton("保存", style: ButtonStyle.Primary) { Name = "settingsSaveButton" };
+        save.Click += (_, _) => SaveSelectedCloseBehaviorPreference();
+        var cancel = new ActionButton("取消") { Name = "settingsCancelButton", DialogResult = DialogResult.Cancel };
+        var actions = Ui.Actions(save, cancel);
+        layout.Controls.Add(actions, 0, 3);
+        layout.SetColumnSpan(actions, 2);
+        AcceptButton = save;
+        CancelButton = cancel;
+        Ui.Dialog(this, "软件设置", layout, SelectedTheme);
+
+        void AddChoice(int row, string text, ComboBox combo)
+        {
+            var label = Ui.Label(text);
+            label.Margin = new Padding(0, 14, 22, 0);
+            combo.AccessibleName = text;
+            layout.Controls.Add(label, 0, row);
+            layout.Controls.Add(combo, 1, row);
+        }
+    }
+
+    private static ComboBox Choice(string name)
+    {
+        var combo = new ComboBox
+        {
+            Name = name, DropDownStyle = ComboBoxStyle.DropDownList, FormattingEnabled = true,
+            FlatStyle = FlatStyle.Flat, Width = Ui.Body.Height * 13, Margin = new Padding(0, 14, 0, 0),
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Ui.Body.Height + 8
+        };
+        combo.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0) return;
+            var selected = e.State.HasFlag(DrawItemState.Selected) && !e.State.HasFlag(DrawItemState.ComboBoxEdit);
+            var ink = selected ? SystemColors.HighlightText : combo.ForeColor;
+            using var brush = new SolidBrush(selected ? SystemColors.Highlight : combo.BackColor);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]), combo.Font, e.Bounds, ink,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            e.DrawFocusRectangle();
+        };
+        return combo;
+    }
+
+    public CloseBehaviorPreference SelectedCloseBehaviorPreference =>
+        closeBehaviorPreferenceComboBox.SelectedItem is CloseBehaviorPreference value ? value : CloseBehaviorPreference.AskEveryTime;
+
+    internal ThemePreference SelectedTheme => themeComboBox.SelectedItem is ThemePreference value ? value : ThemePreference.System;
+
+    public void SaveSelectedCloseBehaviorPreference()
+    {
+        var config = ConfigService.Load();
+        ConfigService.Save(config with { CloseBehaviorPreference = SelectedCloseBehaviorPreference, Theme = SelectedTheme });
+        DialogResult = DialogResult.OK;
     }
 }

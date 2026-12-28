@@ -1,4 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace PhoenixToolkit.Models;
+
+[JsonConverter(typeof(JsonStringEnumConverter<ThemePreference>))]
+public enum ThemePreference { System, Light, Dark }
 
 public sealed record CleanupWeeks(
     int KeepAllWeeks = 3,
@@ -16,7 +21,8 @@ public sealed record AppConfig(
     bool FetchDevelop = true,
     bool FetchRelease = true,
     string PortableExtractRoot = @"D:\Program Files\PhoenixPortable",
-    int PortableMaxSizeGb = 30
+    int PortableMaxSizeGb = 30,
+    ThemePreference Theme = ThemePreference.System
 )
 {
     public CleanupWeeks CleanupWeeks { get; init; } = CleanupWeeks ?? new CleanupWeeks();

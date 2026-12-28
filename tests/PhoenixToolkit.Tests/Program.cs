@@ -20,6 +20,7 @@ internal static partial class Program
         var tests = new Action[]
         {
             PortableSettingsRoundTrip,
+            PathAndCloseControlsFitTheirLayouts,
             PortableIdentityAndProtocol,
             PortableActivationAndRecovery,
             PortableProgressHidesBeforeCleanupFinishes,
@@ -98,6 +99,7 @@ internal static partial class Program
             MissingCloseBehaviorPreferenceDefaultsToAskEveryTime,
             CloseBehaviorPreferenceRoundTripsThroughConfigService,
             CloseBehaviorDecisionRespectsPreferenceAndBypassRules,
+            ThemePreviewOnlyPersistsOnSave,
             SettingsDialogShowsSavesAndCancelsCloseBehaviorPreference,
             MainFormAndCloseDialogExposeTrayCloseControls
         };
@@ -931,6 +933,8 @@ internal static partial class Program
         Assert.Same(confirmButton, dialog.CancelButton, "Confirm button should also handle cancel/escape.");
         Assert.Equal(FlowDirection.RightToLeft, actionsPanel.FlowDirection, "Confirm button should live in the bottom action area.");
         Assert.Equal(2, rootLayout.GetPositionFromControl(actionsPanel).Row, "Action area should be placed at the bottom row.");
+        dialog.Show();
+        Assert.True(actionsPanel.ClientRectangle.Contains(confirmButton.Bounds), "Confirm button should not be clipped.");
     }
 
     private static void DevelopmentModeRecognizesLaunchArgumentsAndUsesIsolatedConfig()
@@ -1104,6 +1108,37 @@ internal static partial class Program
                 CloseReason.UserClosing),
             "MinimizeToTray preference should minimize directly.");
     }
+
+    private static void ThemePreviewOnlyPersistsOnSave() => RunInDevelopmentMode(_ =>
+    {
+        RuntimeModeService.Initialize(["--dev"]);
+        var original = ConfigService.Load() with { CleanupTime = "21:07", PortableMaxSizeGb = 20 };
+        ConfigService.Save(original);
+        using (var preview = new ApplicationSettingsDialog())
+        {
+            var choice = FindRequiredControl<ComboBox>(preview, "themeComboBox");
+            Assert.Equal(ThemePreference.System, preview.SelectedTheme, "Default to system appearance.");
+            choice.SelectedItem = ThemePreference.Light;
+            Assert.Equal(Palette.Resolve(ThemePreference.Light).Card, preview.BackColor, "Preview light theme.");
+            choice.SelectedItem = ThemePreference.Dark;
+            Assert.Equal(Palette.Resolve(ThemePreference.Dark).Card, preview.BackColor, "Preview dark theme.");
+        }
+        Assert.Equal(original, ConfigService.Load(), "Cancel does not change the saved theme.");
+        using (var settings = new ApplicationSettingsDialog())
+        {
+            FindRequiredControl<ComboBox>(settings, "themeComboBox").SelectedItem = ThemePreference.Dark;
+            settings.SaveSelectedCloseBehaviorPreference();
+        }
+        using var main = new MainForm();
+        main.Show();
+        Assert.Equal(Palette.Resolve(ThemePreference.Dark).Canvas, main.BackColor, "Restore saved theme.");
+        Assert.Equal("21:07", FindRequiredControl<MaskedTextBox>(main, "cleanupTime").Text, "Load cleanup time.");
+        FindButtonByText(main, "保存设置")!.PerformClick();
+        Assert.Equal(original with { Theme = ThemePreference.Dark }, ConfigService.Load(), "Save preserves theme and other settings.");
+        var serviceMenu = GetPrivateField<ContextMenuStrip>(main, "serviceMenu");
+        Assert.Equal("安装服务", serviceMenu.Items[0].Text ?? "", "Install command should remain available.");
+        Assert.Equal("卸载服务", serviceMenu.Items[1].Text ?? "", "Uninstall command should remain available.");
+    });
 
     private static void SettingsDialogShowsSavesAndCancelsCloseBehaviorPreference()
     {

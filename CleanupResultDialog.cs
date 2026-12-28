@@ -1,3 +1,5 @@
+using PhoenixToolkit.Models;
+
 namespace PhoenixToolkit;
 
 public sealed class CleanupResultDialog : Form
@@ -5,7 +7,7 @@ public sealed class CleanupResultDialog : Form
     private const int DialogWidth = 760;
     private const int DialogHeight = 520;
 
-    public CleanupResultDialog(string resultText)
+    public CleanupResultDialog(string resultText, ThemePreference theme = ThemePreference.System)
     {
         var contentTextBox = new TextBox
         {
@@ -15,50 +17,34 @@ public sealed class CleanupResultDialog : Form
             ReadOnly = true,
             ScrollBars = ScrollBars.Both,
             WordWrap = false,
-            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point),
+            Font = Ui.Body,
+            BorderStyle = BorderStyle.None,
+            Margin = new Padding(0, 12, 0, 12),
             Text = resultText
         };
 
-        var confirmButton = new Button
+        var confirmButton = new ActionButton("确定", style: ButtonStyle.Primary)
         {
             Name = "cleanupResultConfirmButton",
-            AutoSize = true,
-            DialogResult = DialogResult.OK,
             MinimumSize = new Size(96, 32),
-            Text = "确定",
-            UseVisualStyleBackColor = true
+            DialogResult = DialogResult.OK
         };
-
-        var actionsPanel = new FlowLayoutPanel
-        {
-            Name = "cleanupResultActionsPanel",
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            AutoSize = true,
-            WrapContents = false,
-            Margin = new Padding(0)
-        };
-        actionsPanel.Controls.Add(confirmButton);
+        var actionsPanel = Ui.Actions(confirmButton);
+        actionsPanel.Name = "cleanupResultActionsPanel";
+        actionsPanel.Margin = Padding.Empty;
 
         var rootLayout = new TableLayoutPanel
         {
             ColumnCount = 1,
             Dock = DockStyle.Fill,
-            Padding = new Padding(12),
+            Padding = new Padding(18),
             RowCount = 3
         };
         rootLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         rootLayout.RowStyles.Add(new RowStyle());
         rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         rootLayout.RowStyles.Add(new RowStyle());
-        rootLayout.Controls.Add(new Label
-        {
-            AutoSize = true,
-            Dock = DockStyle.Fill,
-            Font = new Font("Microsoft YaHei", 9F, FontStyle.Regular, GraphicsUnit.Point),
-            Margin = new Padding(0, 0, 0, 8),
-            Text = "清理已完成，可滚动查看完整结果。"
-        }, 0, 0);
+        rootLayout.Controls.Add(Ui.HeadingRow("\uE9D5", "清理结果"), 0, 0);
         rootLayout.Controls.Add(contentTextBox, 0, 1);
         rootLayout.Controls.Add(actionsPanel, 0, 2);
 
@@ -67,7 +53,8 @@ public sealed class CleanupResultDialog : Form
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(DialogWidth, DialogHeight);
         Controls.Add(rootLayout);
-        Font = new Font("Microsoft YaHei", 9F, FontStyle.Regular, GraphicsUnit.Point);
+        ActiveControl = confirmButton;
+        Font = Ui.Body;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -76,5 +63,6 @@ public sealed class CleanupResultDialog : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
         Text = "清理结果";
+        Ui.Apply(this, theme);
     }
 }

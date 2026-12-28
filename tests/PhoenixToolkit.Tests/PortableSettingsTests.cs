@@ -6,12 +6,52 @@ namespace PhoenixToolkit.Tests;
 
 internal static partial class Program
 {
+    private static void PathAndCloseControlsFitTheirLayouts() => RunInDevelopmentMode(_ =>
+    {
+        RuntimeModeService.Initialize(["--dev"]);
+        using var form = new MainForm();
+        using var dialog = new CloseChoiceDialog();
+        form.Show();
+        dialog.Show(form);
+        var paths = GetPrivateField<Panel>(form, "pathsCard");
+
+        static void CheckLayout(Control parent)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                Assert.True(parent.ClientRectangle.Contains(child.Bounds), $"Clipped {child.Text}: {child.Bounds} in {parent.ClientSize}");
+                if (child is Label or Button)
+                {
+                    var preferred = child.PreferredSize;
+                    Assert.True(child.Width >= preferred.Width && child.Height >= preferred.Height,
+                        $"{child.Text} needs {preferred}, got {child.Size}");
+                }
+                CheckLayout(child);
+            }
+        }
+
+        CheckLayout(paths);
+        CheckLayout(dialog);
+        using var largeFont = new Font(form.Font.FontFamily, 13F);
+        foreach (var control in GetPrivateField<TableLayoutPanel>(form, "pathsFieldsLayout").Controls.Cast<Control>())
+            control.Font = largeFont;
+        foreach (var control in dialog.Controls[0].Controls.Cast<Control>())
+        {
+            if (control is Label) control.Font = largeFont;
+            if (control is FlowLayoutPanel row)
+                foreach (var button in row.Controls.OfType<Button>()) button.Font = largeFont;
+        }
+        CheckLayout(paths);
+        CheckLayout(dialog);
+    });
+
     private static void PortableSettingsRoundTrip()
     {
         const string old = "{\"fetchIntervalMinutes\":17}";
         var defaults = JsonSerializer.Deserialize(old, AppConfigJsonContext.Default.AppConfig)!;
         Assert.Equal(@"D:\Program Files\PhoenixPortable", defaults.PortableExtractRoot, "Upgrade path");
         Assert.Equal(30, defaults.PortableMaxSizeGb, "Upgrade limit");
+        Assert.Equal(ThemePreference.System, defaults.Theme, "Older configs follow the system theme.");
         RunInDevelopmentMode(root =>
         {
             RuntimeModeService.Initialize(["--dev"]);

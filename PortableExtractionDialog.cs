@@ -10,7 +10,7 @@ internal sealed class PortableExtractionDialog : Form
     private readonly Action<string> open;
     private readonly Action? afterPublish;
     private readonly ProgressBar bar = new() { Dock = DockStyle.Fill, Style = ProgressBarStyle.Marquee };
-    private readonly Label status = new() { AutoSize = true, Text = "正在准备…" };
+    private readonly Label status = Ui.Label("正在准备…", Tone.Accent);
     private bool running;
 
     internal PortableExtractionDialog(PortablePackage package, Action<string>? open = null, Action? afterPublish = null)
@@ -18,20 +18,21 @@ internal sealed class PortableExtractionDialog : Form
         this.package = package;
         this.open = open ?? OpenDirectory;
         this.afterPublish = afterPublish;
-        Text = "PhoenixToolkit · 设计器绿色版";
+        var layout = Ui.Grid(4, 100);
+        layout.MinimumSize = new Size(Ui.Body.Height * 25, 0);
+        layout.Controls.Add(Ui.HeadingRow("\uE896", $"设计器绿色版    {package.Channel}  ·  {package.Version}"), 0, 0);
+        var archive = Ui.Label(package.Archive, Tone.Muted);
+        archive.MaximumSize = new Size(Ui.Body.Height * 25, 0);
+        archive.Margin = new Padding(0, 10, 0, 16);
+        layout.Controls.Add(archive, 0, 1);
+        bar.Height = 10;
+        bar.Margin = new Padding(0, 0, 0, 10);
+        layout.Controls.Add(bar, 0, 2);
+        layout.Controls.Add(status, 0, 3);
+        Ui.Dialog(this, "PhoenixToolkit · 设计器绿色版", layout, ThemePreference.System);
         StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        AutoScaleMode = AutoScaleMode.Font;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(18), Dock = DockStyle.Fill };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 470));
-        layout.Controls.Add(new Label { AutoSize = true, Text = $"{package.Channel.ToUpperInvariant()}  ·  {package.Version}" });
-        layout.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(460, 0), Text = package.Archive, Margin = new Padding(3, 8, 3, 10) });
-        layout.Controls.Add(bar);
-        layout.Controls.Add(status);
-        Controls.Add(layout);
+        Icon = Ui.Logo;
+        MinimizeBox = ShowInTaskbar = true;
         FormClosing += (_, e) => e.Cancel = running && e.CloseReason == CloseReason.UserClosing;
         Shown += Run;
     }
@@ -55,6 +56,7 @@ internal sealed class PortableExtractionDialog : Form
                 await Task.Run(() =>
                 {
                     var config = ConfigService.Load();
+                    context.Post(_ => Ui.Apply(this, config.Theme), null);
                     PortableActivationService.Execute(config, package, path =>
                     {
                         open(path);

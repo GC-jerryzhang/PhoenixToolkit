@@ -11,20 +11,22 @@ public partial class MainForm : Form
     private ContextMenuStrip trayContextMenu = null!;
     private bool isExplicitExit;
     private bool hasShownTrayTip;
+    private ThemePreference theme;
 
     public MainForm()
     {
         InitializeComponent();
         InitializeTrayComponents();
-        ApplyRuntimeModePresentation();
         LoadConfig();
         RefreshStatus();
+        ApplyTheme();
     }
 
     private void LoadConfig()
     {
         var config = ConfigService.Load();
         closeBehaviorPreference = config.CloseBehaviorPreference;
+        theme = config.Theme;
         txtSourceDir.Text = config.SourceDir;
         txtLocalBaseDir.Text = config.LocalBaseDir;
         txtPortableRoot.Text = config.PortableExtractRoot;
@@ -36,7 +38,7 @@ public partial class MainForm : Form
         numKeepAll.Value = config.CleanupWeeks.KeepAllWeeks;
         numKeepDaily.Value = config.CleanupWeeks.KeepDailyWeeks;
         numDeleteAfter.Value = config.CleanupWeeks.DeleteAfterWeeks;
-        timeCleanup.Value = ParseCleanupTime(config.CleanupTime);
+        timeCleanup.Text = ParseCleanupTime(config.CleanupTime).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         ResetPathTextScroll(txtSourceDir);
         ResetPathTextScroll(txtLocalBaseDir);
     }
@@ -47,7 +49,7 @@ public partial class MainForm : Form
             SourceDir: txtSourceDir.Text.Trim(),
             LocalBaseDir: txtLocalBaseDir.Text.Trim(),
             FetchIntervalMinutes: (int)numFetchInterval.Value,
-            CleanupTime: timeCleanup.Value.ToString("HH:mm"),
+            CleanupTime: timeCleanup.Text,
             CleanupWeeks: new CleanupWeeks(
                 KeepAllWeeks: (int)numKeepAll.Value,
                 KeepDailyWeeks: (int)numKeepDaily.Value,
@@ -57,7 +59,8 @@ public partial class MainForm : Form
             FetchDevelop: chkFetchDevelop.Checked,
             FetchRelease: chkFetchRelease.Checked,
             PortableExtractRoot: txtPortableRoot.Text.Trim(),
-            PortableMaxSizeGb: int.TryParse(txtPortableLimit.Text, out var gb) ? gb : 0
+            PortableMaxSizeGb: int.TryParse(txtPortableLimit.Text, out var gb) ? gb : 0,
+            Theme: theme
         ));
     }
 
@@ -66,6 +69,12 @@ public partial class MainForm : Form
         config = BuildConfigFromUI();
         try
         {
+            if (!TimeOnly.TryParseExact(config.CleanupTime, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out _))
+            {
+                timeCleanup.Focus();
+                throw new ArgumentException("请输入有效的清理时间（24 小时制，例如 09:30）。");
+            }
             config = config with { PortableExtractRoot = PortablePaths.Root(config) };
             ConfigService.Save(config);
             return true;
@@ -86,8 +95,6 @@ public partial class MainForm : Form
 
     private void InitializeTrayComponents()
     {
-        components ??= new System.ComponentModel.Container();
-
         trayContextMenu = new ContextMenuStrip(components);
         var openMainMenuItem = new ToolStripMenuItem("打开主页面", null, (_, _) => RestoreFromTray());
         var settingsMenuItem = new ToolStripMenuItem("设置", null, (_, _) => OpenSettingsDialog());
@@ -147,7 +154,7 @@ public partial class MainForm : Form
 
     private CloseBehaviorAction PromptForCloseAction()
     {
-        using var dialog = new CloseChoiceDialog();
+        using var dialog = new CloseChoiceDialog(theme);
         return dialog.ShowDialog(this) == DialogResult.OK
             ? dialog.SelectedAction
             : CloseBehaviorAction.PromptUser;
@@ -201,7 +208,12 @@ public partial class MainForm : Form
             dialog.ShowDialog();
         }
 
-        closeBehaviorPreference = ConfigService.Load().CloseBehaviorPreference;
+        if (dialog.DialogResult == DialogResult.OK)
+        {
+            closeBehaviorPreference = dialog.SelectedCloseBehaviorPreference;
+            theme = dialog.SelectedTheme;
+            ApplyTheme();
+        }
     }
 
     private void ExitFromTray()
@@ -211,33 +223,48 @@ public partial class MainForm : Form
         Close();
     }
 
+    private void ApplyTheme()
+    {
+        Ui.Apply(this, theme);
+        var palette = Palette.Resolve(theme);
+        foreach (var menu in new[] { trayContextMenu, serviceMenu })
+        {
+            menu.Renderer = new MenuRenderer(palette);
+            menu.ForeColor = palette.Text;
+            menu.BackColor = palette.Card;
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        const int WmSettingChange = 0x001A;
+        if (m.Msg == WmSettingChange && IsHandleCreated && !Disposing && trayContextMenu != null)
+            ApplyTheme();
+    }
+
     private void RefreshStatus()
     {
         if (RuntimeModeService.IsDevelopment)
         {
-            lblStatus.Text = "状态: DEV 模式 - 可直接调试，计划任务安装请使用正式发布版";
-            lblStatus.ForeColor = Color.DarkOrange;
+            lblStatus.Text = "开发模式";
+            lblSubtitle.Text = "配置与正式版隔离，计划任务仅在正式版可用";
+            statusDot.Tag = Tone.Warning;
             return;
         }
 
-        var (fetchInstalled, cleanupInstalled) = SchedulerService.GetStatus();
-
-        if (fetchInstalled && cleanupInstalled)
+        var (fetch, cleanup) = SchedulerService.GetStatus();
+        statusDot.Tag = fetch && cleanup ? Tone.Success : fetch || cleanup ? Tone.Warning : Tone.Muted;
+        statusDot.ForeColor = Palette.Resolve(theme).Ink((Tone)statusDot.Tag);
+        if (fetch && cleanup)
         {
-            var config = BuildConfigFromUI();
-            lblStatus.Text = $"状态: ● 已安装 - 每{config.FetchIntervalMinutes}分钟拉取 / 每天{config.CleanupTime}清理";
-            lblStatus.ForeColor = Color.Green;
-        }
-        else if (fetchInstalled || cleanupInstalled)
-        {
-            var partial = fetchInstalled ? "拉取" : "清理";
-            lblStatus.Text = $"状态: ◐ 部分安装 - 仅{partial}任务已注册";
-            lblStatus.ForeColor = Color.Orange;
+            lblStatus.Text = "计划任务已安装";
+            lblSubtitle.Text = $"每 {numFetchInterval.Value} 分钟拉取一次    ·    周一至周五 {timeCleanup.Text} 清理";
         }
         else
         {
-            lblStatus.Text = "状态: ○ 未安装";
-            lblStatus.ForeColor = Color.Gray;
+            lblStatus.Text = fetch || cleanup ? "计划任务部分安装" : "计划任务未安装";
+            lblSubtitle.Text = fetch || cleanup ? $"仅注册了{(fetch ? "拉取" : "清理")}任务" : "在「服务管理」中安装服务，启用自动拉取与清理";
         }
     }
 
@@ -319,7 +346,7 @@ public partial class MainForm : Form
         try
         {
             var result = await Task.Run(() => CleanupService.RunConfigured(config, "立即清理"));
-            using var dialog = new CleanupResultDialog(result);
+            using var dialog = new CleanupResultDialog(result, theme);
             dialog.ShowDialog(this);
         }
         catch (Exception ex)
@@ -371,14 +398,5 @@ public partial class MainForm : Form
     {
         textBox.SelectionStart = 0;
         textBox.SelectionLength = 0;
-    }
-
-    private void ApplyRuntimeModePresentation()
-    {
-        if (!RuntimeModeService.IsDevelopment)
-            return;
-
-        Text += RuntimeModeService.DisplaySuffix;
-        lblSubtitle.Text += "（DEV 模式：配置与状态写入独立目录）";
     }
 }
